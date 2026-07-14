@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Printer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="card">
+    <h1>🧾 Task Printer</h1>
+
+    <label for="printer">Printer</label>
+    <select id="printer"></select>
+
+    <label for="title">Task</label>
+    <input id="title" type="text" placeholder="What needs doing?" autofocus />
+
+    <div class="row">
+      <div>
+        <label for="priority">Priority</label>
+        <select id="priority">
+          <option value="">None</option>
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+        </select>
+      </div>
+      <div>
+        <label for="due_date">Due date</label>
+        <input id="due_date" type="date" />
+      </div>
+    </div>
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="4" placeholder="Optional details..."></textarea>
+
+    <button id="printBtn">Print Task</button>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    const printerSelect = document.getElementById('printer');
+    const statusEl = document.getElementById('status');
+
+    async function loadPrinters() {
+      try {
+        const res = await fetch('/api/printers');
+        const data = await res.json();
+        if (data.error) {
+          statusEl.textContent = 'Could not load printers: ' + data.error;
+          statusEl.className = 'error';
+          return;
+        }
+        printerSelect.innerHTML = '';
+        data.printers.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          printerSelect.appendChild(opt);
+        });
+        const saved = localStorage.getItem('printerName');
+        if (saved && data.printers.includes(saved)) {
+          printerSelect.value = saved;
+        }
+      } catch (e) {
+        statusEl.textContent = 'Could not reach server.';
+        statusEl.className = 'error';
+      }
+    }
+
+    printerSelect.addEventListener('change', () => {
+      localStorage.setItem('printerName', printerSelect.value);
+    });
+
+    document.getElementById('printBtn').addEventListener('click', async () => {
+      const payload = {
+        printer: printerSelect.value,
+        title: document.getElementById('title').value,
+        notes: document.getElementById('notes').value,
+        priority: document.getElementById('priority').value,
+        due_date: document.getElementById('due_date').value,
+      };
+
+      statusEl.textContent = 'Printing...';
+      statusEl.className = '';
+
+      try {
+        const res = await fetch('/print', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          statusEl.textContent = 'Printed ✔';
+          statusEl.className = 'success';
+          document.getElementById('title').value = '';
+          document.getElementById('notes').value = '';
+          document.getElementById('priority').value = '';
+          document.getElementById('due_date').value = '';
+          document.getElementById('title').focus();
+        } else {
+          statusEl.textContent = data.error || 'Something went wrong.';
+          statusEl.className = 'error';
+        }
+      } catch (e) {
+        statusEl.textContent = 'Could not reach server.';
+        statusEl.className = 'error';
+      }
+    });
+
+    loadPrinters();
+  </script>
+</body>
+</html>
