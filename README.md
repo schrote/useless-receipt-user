@@ -59,7 +59,4 @@ A tiny local webservice + webpage for printing tasks to a receipt printer.
 
 ## What's next
 
-This is intentionally basic — just one task at a time, no history or
-queue. Good next steps once this is working: a queue of tasks with a
-"print all" button, saved task templates, QR codes on the receipt, or a
-small SQLite log of everything you've printed.
+wherever life takes me
