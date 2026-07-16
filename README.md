@@ -4,7 +4,7 @@ A tiny local webservice + webpage for printing tasks to a receipt printer.
 
 ## Setup
 
-1. Open a terminal in this folder.
+1. Open a terminal in  the folder.
 2. Install dependencies:
 
    ```
