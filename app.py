@@ -145,8 +145,6 @@ def build_receipt_lines(template_type, data, sender_name=None):
 
     if template_type == "message":
         lines = ["MESSAGE", "=" * CHARS_PER_LINE]
-        lines.append(f"From: {sender_name or 'Unknown sender'}")
-        lines.append("")
         message = (data.get("message") or "").strip() or "No message entered."
         for paragraph in message.splitlines():
             if paragraph.strip():
@@ -172,7 +170,6 @@ def build_receipt_lines(template_type, data, sender_name=None):
         lines.append("Steps")
         if steps:
             for idx, step in enumerate(steps, start=1):
-                lines.append(step)
                 lines.append(f"{idx}. {step}")
         else:
             lines.append("Add steps")
@@ -230,6 +227,8 @@ def print_task(printer_name, template_type, data, sender_name=None):
         p.textln(line)
 
     p.textln("-" * CHARS_PER_LINE)
+    p.set(align="left", bold=False, width=1, height=1)
+    p.textln(f"From: {sender_name or 'Unknown'}")
     p.text("\n\n")
     p.cut()
     p.close()
@@ -325,7 +324,12 @@ def print_route():
     return jsonify({"ok": True, "remaining": remaining})
 
 
-if __name__ == "__main__":
+def print_startup_info():
+    """Load users.json and print the name/password/limit list to the
+    terminal, for easy copy-paste sharing. Called from app.py (dev server)
+    and serve.py (Waitress) before the server starts accepting requests.
+    Exits the process if users.json is missing.
+    """
     try:
         users = load_users()
     except FileNotFoundError as e:
@@ -337,6 +341,10 @@ if __name__ == "__main__":
         print(f"  {u['name']:<10} limit={u['daily_limit']}/day  password={u['password']}")
     print()
 
+
+if __name__ == "__main__":
+    print_startup_info()
+
     # host="0.0.0.0" makes this reachable from other devices on your WiFi,
     # not just from this computer.
     #
@@ -344,4 +352,10 @@ if __name__ == "__main__":
     # in-browser console that can run arbitrary code on this machine if it
     # ever hits an error page. That's fine on localhost-only, but not once
     # the app is reachable by other devices on your network.
+    #
+    # Note: this built-in Flask server is fine for local-only testing, but
+    # prints a "do not use in production" warning. Since this app is meant
+    # to be reachable outside the machine (Tailscale Funnel), run it via
+    # `python serve.py` (Waitress) instead for anything other than quick
+    # local testing.
     app.run(debug=False, host="0.0.0.0", port=5000)
