@@ -1,0 +1,17 @@
+[
+  {
+    "name": "guest1",
+    "password": "change-me-1",
+    "daily_limit": 10
+  },
+  {
+    "name": "guest2",
+    "password": "change-me-2",
+    "daily_limit": 10
+  },
+  {
+    "name": "guest3",
+    "password": "change-me-3",
+    "daily_limit": 10
+  }
+]

@@ -8,16 +8,107 @@ Run with:  python app.py
 Then open: http://localhost:5000
 """
 
+import json
+import os
+import secrets
 from datetime import datetime
+from functools import wraps
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
 app = Flask(__name__)
+
+# Session signing key. Regenerated each restart, which just means everyone
+# gets logged out when you restart the server - not a problem for this app.
+app.secret_key = secrets.token_hex(32)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+USERS_PATH = os.path.join(BASE_DIR, "users.json")
+USAGE_PATH = os.path.join(BASE_DIR, "usage.json")
 
 # How many characters fit on one line of your receipt paper.
 # 58mm paper (small rolls)  -> ~32 characters
 # 80mm paper (larger rolls) -> ~48 characters
 CHARS_PER_LINE = 32
+
+
+def load_users():
+    """Each entry: {"name": ..., "password": ..., "daily_limit": ...}.
+    Edit users.json to add/remove people or change their limits - no
+    restart-proofing needed, this file is re-read on every login.
+
+    users.json is gitignored on purpose (it holds real passwords). If
+    you've just cloned this repo, copy users.example.json to users.json
+    and fill in real passwords first.
+    """
+    if not os.path.exists(USERS_PATH):
+        raise FileNotFoundError(
+            "users.json not found. Copy users.example.json to users.json "
+            "and set real passwords before running the app."
+        )
+    with open(USERS_PATH) as f:
+        return json.load(f)
+
+
+def find_user_by_password(password):
+    for user in load_users():
+        if secrets.compare_digest(password, user["password"]):
+            return user
+    return None
+
+
+def find_user_by_name(name):
+    for user in load_users():
+        if user["name"] == name:
+            return user
+    return None
+
+
+def _today():
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def load_usage():
+    if not os.path.exists(USAGE_PATH):
+        return {}
+    with open(USAGE_PATH) as f:
+        return json.load(f)
+
+
+def save_usage(usage):
+    with open(USAGE_PATH, "w") as f:
+        json.dump(usage, f, indent=2)
+
+
+def get_usage_count(name):
+    usage = load_usage()
+    entry = usage.get(name)
+    if not entry or entry.get("date") != _today():
+        return 0
+    return entry["count"]
+
+
+def increment_usage(name):
+    """Returns the new count after incrementing."""
+    usage = load_usage()
+    entry = usage.get(name)
+    if not entry or entry.get("date") != _today():
+        entry = {"date": _today(), "count": 0}
+    entry["count"] += 1
+    usage[name] = entry
+    save_usage(usage)
+    return entry["count"]
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        name = session.get("username")
+        if not name or not find_user_by_name(name):
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+
+    return wrapped
 
 
 def get_printer_names():
@@ -72,12 +163,43 @@ def print_task(printer_name, title, notes, priority, due_date):
     p.close()
 
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        submitted = request.form.get("password", "")
+        user = find_user_by_password(submitted)
+        if user:
+            session["username"] = user["name"]
+            session.permanent = True
+            next_url = request.args.get("next") or url_for("index")
+            return redirect(next_url)
+        error = "Wrong password."
+    return render_template("login.html", error=error)
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
 @app.route("/")
+@login_required
 def index():
-    return render_template("index.html")
+    user = find_user_by_name(session["username"])
+    used = get_usage_count(user["name"])
+    remaining = max(0, user["daily_limit"] - used)
+    return render_template(
+        "index.html",
+        username=user["name"],
+        remaining=remaining,
+        daily_limit=user["daily_limit"],
+    )
 
 
 @app.route("/api/printers")
+@login_required
 def api_printers():
     try:
         return jsonify({"printers": get_printer_names()})
@@ -86,6 +208,7 @@ def api_printers():
 
 
 @app.route("/print", methods=["POST"])
+@login_required
 def print_route():
     data = request.get_json(force=True)
 
@@ -100,15 +223,35 @@ def print_route():
     if not title:
         return jsonify({"error": "Task title is required."}), 400
 
+    user = find_user_by_name(session["username"])
+    used = get_usage_count(user["name"])
+    if used >= user["daily_limit"]:
+        return jsonify({
+            "error": f"Daily print limit reached ({user['daily_limit']}/day). Try again tomorrow."
+        }), 429
+
     try:
         print_task(printer_name, title, notes, priority, due_date)
     except Exception as e:
         return jsonify({"error": f"Printing failed: {e}"}), 500
 
-    return jsonify({"ok": True})
+    new_count = increment_usage(user["name"])
+    remaining = max(0, user["daily_limit"] - new_count)
+    return jsonify({"ok": True, "remaining": remaining})
 
 
 if __name__ == "__main__":
+    try:
+        users = load_users()
+    except FileNotFoundError as e:
+        print(f"\n*** {e} ***\n")
+        raise SystemExit(1)
+
+    print(f"Loaded {len(users)} user(s) from users.json:")
+    for u in users:
+        print(f"  {u['name']:<10} limit={u['daily_limit']}/day  password={u['password']}")
+    print()
+
     # host="0.0.0.0" makes this reachable from other devices on your WiFi,
     # not just from this computer.
     #

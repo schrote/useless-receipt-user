@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Printer - Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="card">
+    <h1>🧾 Task Printer</h1>
+    <form method="POST">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autofocus />
+      <button type="submit">Log In</button>
+    </form>
+    {% if error %}
+      <p id="status" class="error">{{ error }}</p>
+    {% endif %}
+  </div>
+</body>
+</html>

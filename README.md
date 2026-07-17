@@ -4,7 +4,7 @@ A tiny local webservice + webpage for printing tasks to a receipt printer.
 
 ## Setup
 
-1. Open a terminal in  the folder.
+1. Open a terminal in this folder.
 2. Install dependencies:
 
    ```
@@ -26,6 +26,84 @@ A tiny local webservice + webpage for printing tasks to a receipt printer.
 5. Pick your receipt printer from the dropdown (it lists whatever shows up
    in your Windows "Printers & scanners" settings), type a task, and hit
    **Print Task**.
+
+## Setting up passwords and limits
+
+Each person gets their own password and their own daily print limit,
+defined in `users.json`. **This file holds real passwords and is
+gitignored on purpose - it should never end up in your GitHub repo.**
+
+To set it up:
+
+```
+cp users.example.json users.json
+```
+
+Then edit `users.json` and fill in real names, passwords, and limits:
+
+```json
+{
+  "name": "guest1",
+  "password": "pick-a-real-password-here",
+  "daily_limit": 10
+}
+```
+
+Add or remove entries as needed - just keep it valid JSON. Changes take
+effect the next time someone logs in, no restart needed. If `users.json`
+doesn't exist yet (e.g. right after cloning from GitHub), the app will
+tell you to create it instead of starting.
+
+When you run `python app.py`, the server prints out the current list of
+names/passwords/limits in the terminal so you have them handy to share.
+
+Each person's usage resets at midnight and is tracked in `usage.json`
+(created automatically, also gitignored). If someone hits their limit,
+they'll see a message telling them to try again tomorrow.
+
+## Publishing this on GitHub
+
+The included `.gitignore` already excludes:
+- `users.json` - your real passwords
+- `usage.json` - your local print history/counts
+
+`users.example.json` (placeholder values only) is safe to commit and
+serves as the template for anyone who clones the repo, including future
+you on a different computer.
+
+Nothing else in this project - the code, README, or config - contains
+anything specific to your machine (no hostnames, local IPs, file paths,
+or device identifiers), so it's fine to make the repo public. The only
+things that matter for security are keeping `users.json` out of git and
+not posting your Tailscale Funnel URL somewhere public along with a
+guessable password.
+
+## Accessing it from outside your home (sharing with others)
+
+To let people print from anywhere (not just your WiFi), you need a public
+address that points at your PC. Two good free options that don't require
+opening ports on your router:
+
+**Tailscale Funnel** (easiest)
+1. Install Tailscale (https://tailscale.com/download) and sign in.
+2. With `app.py` running, open a terminal and run:
+   ```
+   tailscale funnel 5000
+   ```
+3. Tailscale gives you a public HTTPS URL like
+   `https://your-machine.your-tailnet.ts.net` - share that link. It stays
+   private/off until you run this command, and you can stop it any time
+   with `tailscale funnel off`.
+
+**Cloudflare Tunnel** (more setup, lets you use your own domain)
+1. Install `cloudflared` (https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/).
+2. Run `cloudflared tunnel login`, then create a tunnel and route it to
+   `http://localhost:5000` following Cloudflare's quick start guide.
+3. Cloudflare gives you a public HTTPS URL to share.
+
+Either way, **update the passwords in `users.json` first** (see above) -
+once there's a public link, anyone who has it can reach the login page,
+though they'll still need one of the passwords to actually get in.
 
 ## Accessing it from your phone (or other devices on WiFi)
 
@@ -59,4 +137,7 @@ A tiny local webservice + webpage for printing tasks to a receipt printer.
 
 ## What's next
 
-wherever life takes me
+This is intentionally basic — just one task at a time, no history or
+queue. Good next steps once this is working: a queue of tasks with a
+"print all" button, saved task templates, QR codes on the receipt, or a
+small SQLite log of everything you've printed.

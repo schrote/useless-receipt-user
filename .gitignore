@@ -1,0 +1,22 @@
+# Real passwords - never commit these
+users.json
+
+# Print usage tracking - local data, not needed in the repo
+usage.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Editor/OS junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment / secrets, in case you add any later
+.env
