@@ -4,8 +4,6 @@ Receipt Task Printer
 A tiny local webservice that lets you type a task into a webpage and
 print it out nicely on a receipt printer using ESC/POS commands.
 
-Run with:  python app.py
-Then open: http://localhost:5000
 """
 
 import json
@@ -29,7 +27,7 @@ USAGE_PATH = os.path.join(BASE_DIR, "usage.json")
 # How many characters fit on one line of your receipt paper.
 # 58mm paper (small rolls)  -> ~32 characters
 # 80mm paper (larger rolls) -> ~48 characters
-CHARS_PER_LINE = 32
+CHARS_PER_LINE = 48
 
 
 def load_users():
