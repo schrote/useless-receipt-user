@@ -173,10 +173,17 @@ def record_visitor(visitor_id):
     entry["visits"] = entry.get("visits", 0) + 1
     ua = request.headers.get("User-Agent", "")
     if ua:
-        entry["device"] = summarize_user_agent(ua)
+        label = summarize_user_agent(ua)
+        # Don't clobber a known device with an unrecognizable UA later on.
+        if label != "Unknown device / Unknown browser" or "device" not in entry:
+            entry["device"] = label
         entry["user_agent"] = ua
-    if request.remote_addr:
-        entry["ip"] = request.remote_addr
+    # Behind Tailscale Funnel, remote_addr is the relay's IP; the real
+    # client IP is the first entry of X-Forwarded-For.
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    ip = forwarded.split(",")[0].strip() if forwarded else request.remote_addr
+    if ip:
+        entry["ip"] = ip
     save_usage(usage)
 
 
@@ -411,7 +418,10 @@ def print_route():
             "error": f"Daily print limit reached ({user['daily_limit']}/day). Try again tomorrow."
         }), 429
 
-    resolved_sender_name = sender_name or user["name"]
+    if sender_name and sender_name != user["name"]:
+        resolved_sender_name = f"{sender_name} ({user['name']})"
+    else:
+        resolved_sender_name = user["name"]
     visitor_id = get_visitor_id()
     device_label = summarize_user_agent(request.headers.get("User-Agent", ""))
 

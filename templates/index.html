@@ -9,6 +9,7 @@
 <body>
   <div class="card">
     <h1>🧾 Task Printer</h1>
+    <p class="hint">{{ remaining }}/{{ daily_limit }} prints left today. <a href="{{ url_for('logout') }}">Log out</a></p>
 
     <label for="printer">Printer</label>
     <select id="printer"></select>
