@@ -55,12 +55,14 @@ def test_login_with_wrong_password_shows_error_and_no_session(client):
         assert "username" not in sess
 
 
-def test_index_after_login_shows_username(client):
+def test_index_after_login_does_not_show_username(client):
     login(client)
     resp = client.get("/")
 
     assert resp.status_code == 200
-    assert b"alice" in resp.data
+    # The user-group name tied to the password must not leak onto the page.
+    assert b"alice" not in resp.data
+    assert b"Log out" in resp.data
 
 
 def test_logout_clears_session(client):
@@ -198,7 +200,7 @@ def test_print_uses_custom_sender_name_when_provided(client, monkeypatch):
 
     assert resp.status_code == 200
     assert len(calls) == 1
-    assert calls[0]["sender_name"] == "Bob"
+    assert calls[0]["sender_name"] == "Bob (alice)"
 
 
 def test_print_blocked_once_daily_limit_reached(client, monkeypatch):

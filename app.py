@@ -418,7 +418,10 @@ def print_route():
             "error": f"Daily print limit reached ({user['daily_limit']}/day). Try again tomorrow."
         }), 429
 
-    resolved_sender_name = sender_name or user["name"]
+    if sender_name and sender_name != user["name"]:
+        resolved_sender_name = f"{sender_name} ({user['name']})"
+    else:
+        resolved_sender_name = user["name"]
     visitor_id = get_visitor_id()
     device_label = summarize_user_agent(request.headers.get("User-Agent", ""))
 
