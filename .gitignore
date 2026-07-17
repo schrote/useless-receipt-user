@@ -20,3 +20,6 @@ Thumbs.db
 
 # Environment / secrets, in case you add any later
 .env
+
+# Local agent notes - machine-specific environment info
+AGENTS.md
