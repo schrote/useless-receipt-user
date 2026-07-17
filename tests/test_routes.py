@@ -7,13 +7,16 @@ def stub_print_task(monkeypatch):
     """
     calls = []
 
-    def fake_print_task(printer_name, template_type, data, sender_name=None):
+    def fake_print_task(printer_name, template_type, data, sender_name=None,
+                        visitor_id=None, device_label=None):
         calls.append(
             {
                 "printer_name": printer_name,
                 "template_type": template_type,
                 "data": data,
                 "sender_name": sender_name,
+                "visitor_id": visitor_id,
+                "device_label": device_label,
             }
         )
 

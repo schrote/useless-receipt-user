@@ -12,7 +12,7 @@ import secrets
 from datetime import datetime
 from functools import wraps
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, session, url_for
 
 app = Flask(__name__)
 
@@ -98,6 +98,88 @@ def increment_usage(name):
     return entry["count"]
 
 
+VISITOR_COOKIE = "visitor_id"
+
+
+def get_visitor_id():
+    """Stable per-browser ID, kept in a long-lived cookie (survives server
+    restarts, unlike the session cookie). Generated on first visit."""
+    if "visitor_id" not in g:
+        g.visitor_id = request.cookies.get(VISITOR_COOKIE) or secrets.token_hex(4)
+    return g.visitor_id
+
+
+@app.after_request
+def set_visitor_cookie(response):
+    # Only set the cookie when we actually assigned a new ID this request,
+    # so the expiry date isn't constantly refreshed into the far future.
+    if "visitor_id" in g and request.cookies.get(VISITOR_COOKIE) != g.visitor_id:
+        response.set_cookie(VISITOR_COOKIE, g.visitor_id, max_age=10 * 365 * 24 * 3600)
+    return response
+
+
+def summarize_user_agent(ua):
+    """Turn a raw User-Agent string into a short human label like
+    'iPhone / Safari' or 'Windows / Chrome'. Browsers don't expose device
+    names, so this is the closest available description of the device."""
+    ua_l = ua.lower()
+    if "iphone" in ua_l:
+        device = "iPhone"
+    elif "ipad" in ua_l:
+        device = "iPad"
+    elif "android" in ua_l:
+        device = "Android"
+        if "mobile" not in ua_l:
+            device = "Android tablet"
+    elif "windows" in ua_l:
+        device = "Windows"
+    elif "mac os" in ua_l or "macintosh" in ua_l:
+        device = "Mac"
+    elif "linux" in ua_l:
+        device = "Linux"
+    else:
+        device = "Unknown device"
+
+    if "edg" in ua_l:
+        browser = "Edge"
+    elif "chrome" in ua_l and "safari" in ua_l:
+        browser = "Chrome"
+    elif "safari" in ua_l:
+        browser = "Safari"
+    elif "firefox" in ua_l:
+        browser = "Firefox"
+    else:
+        browser = "Unknown browser"
+
+    return f"{device} / {browser}"
+
+
+def record_visitor(visitor_id):
+    """Remember each unique visitor in usage.json, keyed by ID, with a
+    short device description, IP, and visit counter - so you can count
+    distinct people and recognize repeat visitors."""
+    usage = load_usage()
+    visitors = usage.setdefault("_visitors", {})
+    # Migrate the old list-of-IDs format if present.
+    if isinstance(visitors, list):
+        visitors = {vid: {} for vid in visitors}
+        usage["_visitors"] = visitors
+    now = datetime.now().isoformat(timespec="seconds")
+    entry = visitors.setdefault(visitor_id, {
+        "first_seen": now,
+        "visits": 0,
+    })
+    entry["last_seen"] = now
+    entry["visits"] = entry.get("visits", 0) + 1
+    ua = request.headers.get("User-Agent", "")
+    if ua:
+        entry["device"] = summarize_user_agent(ua)
+        entry["user_agent"] = ua
+    if request.remote_addr:
+        entry["ip"] = request.remote_addr
+    save_usage(usage)
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -127,7 +209,7 @@ def build_receipt_lines(template_type, data, sender_name=None):
     priority = (data.get("priority") or "").strip()
     due_date = (data.get("due_date") or "").strip()
     sender_name = (sender_name or "").strip()
-    print("sender_name:", repr(sender_name))
+    #print("sender_name:", repr(sender_name))
 
     if template_type == "grocery":
         lines = ["GROCERY LIST", "=" * CHARS_PER_LINE]
@@ -210,7 +292,8 @@ def build_receipt_lines(template_type, data, sender_name=None):
     return lines
 
 
-def print_task(printer_name, template_type, data, sender_name=None):
+def print_task(printer_name, template_type, data, sender_name=None, visitor_id=None,
+               device_label=None):
     """Send a nicely formatted receipt template to the given printer."""
     from escpos.printer import Win32Raw
 
@@ -221,6 +304,11 @@ def print_task(printer_name, template_type, data, sender_name=None):
     p.textln(lines[0])
     p.set(align="center", bold=False, width=1, height=1)
     p.textln(datetime.now().strftime("%a %b %d, %Y  %I:%M %p"))
+    if visitor_id:
+        id_line = f"ID: {visitor_id}"
+        if device_label:
+            id_line += f"  ({device_label})"
+        p.textln(id_line)
     p.textln("-" * CHARS_PER_LINE)
 
     p.set(align="left", bold=False, width=1, height=1)
@@ -237,6 +325,7 @@ def print_task(printer_name, template_type, data, sender_name=None):
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    record_visitor(get_visitor_id())
     error = None
     if request.method == "POST":
         submitted = request.form.get("password", "")
@@ -323,12 +412,16 @@ def print_route():
         }), 429
 
     resolved_sender_name = sender_name or user["name"]
+    visitor_id = get_visitor_id()
+    device_label = summarize_user_agent(request.headers.get("User-Agent", ""))
 
     try:
-        print_task(printer_name, template_type, data, sender_name=resolved_sender_name)
+        print_task(printer_name, template_type, data, sender_name=resolved_sender_name,
+                   visitor_id=visitor_id, device_label=device_label)
     except Exception as e:
         return jsonify({"error": f"Printing failed: {e}"}), 500
 
+    record_visitor(visitor_id)
     new_count = increment_usage(user["name"])
     remaining = max(0, user["daily_limit"] - new_count)
     return jsonify({"ok": True, "remaining": remaining})
