@@ -24,7 +24,7 @@ body {
 
 .card {
   width: 100%;
-  max-width: 420px;
+  max-width: 460px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -64,6 +64,10 @@ textarea { resize: vertical; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.template-panel {
+  margin-top: 6px;
 }
 
 button {

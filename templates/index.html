@@ -13,27 +13,85 @@
     <label for="printer">Printer</label>
     <select id="printer"></select>
 
-    <label for="title">Task</label>
-    <input id="title" type="text" placeholder="What needs doing?" autofocus />
+    <label for="templateType">Template type</label>
+    <select id="templateType">
+      <option value="task">Task</option>
+      <option value="grocery">Grocery List</option>
+      <option value="message">Telegram-style Message</option>
+      <option value="recipe">Recipe Card</option>
+      <option value="chore">Chore List</option>
+    </select>
 
-    <div class="row">
-      <div>
-        <label for="priority">Priority</label>
-        <select id="priority">
-          <option value="">None</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
+    <div id="taskFields" class="template-panel">
+      <label for="taskTitle">Task</label>
+      <input id="taskTitle" type="text" placeholder="What needs doing?" autofocus />
+
+      <div class="row">
+        <div>
+          <label for="priority">Priority</label>
+          <select id="priority">
+            <option value="">None</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+        <div>
+          <label for="due_date">Due date</label>
+          <input id="due_date" type="date" />
+        </div>
       </div>
-      <div>
-        <label for="due_date">Due date</label>
-        <input id="due_date" type="date" />
-      </div>
+
+      <label for="taskNotes">Notes</label>
+      <textarea id="taskNotes" rows="4" placeholder="Optional details..."></textarea>
     </div>
 
-    <label for="notes">Notes</label>
-    <textarea id="notes" rows="4" placeholder="Optional details..."></textarea>
+    <div id="groceryFields" class="template-panel" hidden>
+      <label for="groceryTitle">List title</label>
+      <input id="groceryTitle" type="text" placeholder="Weekend shop" />
+
+      <label for="groceryItems">Items</label>
+      <textarea id="groceryItems" rows="5" placeholder="milk&#10;bread&#10;eggs"></textarea>
+
+      <label for="groceryNotes">Notes</label>
+      <textarea id="groceryNotes" rows="3" placeholder="Buy the brand on sale..."></textarea>
+    </div>
+
+    <div id="messageFields" class="template-panel" hidden>
+      <label for="messageTitle">Title</label>
+      <input id="messageTitle" type="text" placeholder="Telegram to the kitchen" />
+
+      <label for="messageBody">Message</label>
+      <textarea id="messageBody" rows="5" placeholder="Meet me at the station at 7..."></textarea>
+    </div>
+
+    <div id="recipeFields" class="template-panel" hidden>
+      <label for="recipeTitle">Recipe name</label>
+      <input id="recipeTitle" type="text" placeholder="Pasta primavera" />
+
+      <label for="servings">Servings</label>
+      <input id="servings" type="text" placeholder="2" />
+
+      <label for="ingredients">Ingredients</label>
+      <textarea id="ingredients" rows="4" placeholder="pasta&#10;olive oil&#10;garlic"></textarea>
+
+      <label for="steps">Steps</label>
+      <textarea id="steps" rows="4" placeholder="Boil pasta&#10;Toss with oil"></textarea>
+
+      <label for="recipeNotes">Notes</label>
+      <textarea id="recipeNotes" rows="3" placeholder="Serve hot"></textarea>
+    </div>
+
+    <div id="choreFields" class="template-panel" hidden>
+      <label for="choreTitle">Chore title</label>
+      <input id="choreTitle" type="text" placeholder="Sunday reset" />
+
+      <label for="choreItems">Items</label>
+      <textarea id="choreItems" rows="5" placeholder="Vacuum stairs&#10;Take bins out"></textarea>
+
+      <label for="choreNotes">Notes</label>
+      <textarea id="choreNotes" rows="3" placeholder="Start with the kitchen"></textarea>
+    </div>
 
     <button id="printBtn">Print Task</button>
     <p id="status"></p>
@@ -42,6 +100,23 @@
   <script>
     const printerSelect = document.getElementById('printer');
     const statusEl = document.getElementById('status');
+    const templateSelect = document.getElementById('templateType');
+    const printBtn = document.getElementById('printBtn');
+
+    function showTemplateFields() {
+      const templateType = templateSelect.value;
+      document.querySelectorAll('.template-panel').forEach(panel => {
+        panel.hidden = panel.id !== `${templateType}Fields`;
+      });
+      const labels = {
+        task: 'Print Task',
+        grocery: 'Print Grocery List',
+        message: 'Print Message',
+        recipe: 'Print Recipe Card',
+        chore: 'Print Chore List',
+      };
+      printBtn.textContent = labels[templateType] || 'Print';
+    }
 
     async function loadPrinters() {
       try {
@@ -73,14 +148,41 @@
       localStorage.setItem('printerName', printerSelect.value);
     });
 
+    templateSelect.addEventListener('change', () => {
+      showTemplateFields();
+    });
+
     document.getElementById('printBtn').addEventListener('click', async () => {
+      const templateType = templateSelect.value;
       const payload = {
         printer: printerSelect.value,
-        title: document.getElementById('title').value,
-        notes: document.getElementById('notes').value,
-        priority: document.getElementById('priority').value,
-        due_date: document.getElementById('due_date').value,
+        template_type: templateType,
+        title: '',
       };
+
+      if (templateType === 'task') {
+        payload.title = document.getElementById('taskTitle').value;
+        payload.notes = document.getElementById('taskNotes').value;
+        payload.priority = document.getElementById('priority').value;
+        payload.due_date = document.getElementById('due_date').value;
+      } else if (templateType === 'grocery') {
+        payload.title = document.getElementById('groceryTitle').value;
+        payload.items = document.getElementById('groceryItems').value;
+        payload.notes = document.getElementById('groceryNotes').value;
+      } else if (templateType === 'message') {
+        payload.title = document.getElementById('messageTitle').value;
+        payload.message = document.getElementById('messageBody').value;
+      } else if (templateType === 'recipe') {
+        payload.title = document.getElementById('recipeTitle').value;
+        payload.servings = document.getElementById('servings').value;
+        payload.ingredients = document.getElementById('ingredients').value;
+        payload.steps = document.getElementById('steps').value;
+        payload.notes = document.getElementById('recipeNotes').value;
+      } else if (templateType === 'chore') {
+        payload.title = document.getElementById('choreTitle').value;
+        payload.items = document.getElementById('choreItems').value;
+        payload.notes = document.getElementById('choreNotes').value;
+      }
 
       statusEl.textContent = 'Printing...';
       statusEl.className = '';
@@ -95,11 +197,34 @@
         if (data.ok) {
           statusEl.textContent = 'Printed ✔';
           statusEl.className = 'success';
-          document.getElementById('title').value = '';
-          document.getElementById('notes').value = '';
-          document.getElementById('priority').value = '';
-          document.getElementById('due_date').value = '';
-          document.getElementById('title').focus();
+          if (templateType === 'task') {
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskNotes').value = '';
+            document.getElementById('priority').value = '';
+            document.getElementById('due_date').value = '';
+            document.getElementById('taskTitle').focus();
+          } else if (templateType === 'grocery') {
+            document.getElementById('groceryTitle').value = '';
+            document.getElementById('groceryItems').value = '';
+            document.getElementById('groceryNotes').value = '';
+            document.getElementById('groceryTitle').focus();
+          } else if (templateType === 'message') {
+            document.getElementById('messageTitle').value = '';
+            document.getElementById('messageBody').value = '';
+            document.getElementById('messageTitle').focus();
+          } else if (templateType === 'recipe') {
+            document.getElementById('recipeTitle').value = '';
+            document.getElementById('servings').value = '';
+            document.getElementById('ingredients').value = '';
+            document.getElementById('steps').value = '';
+            document.getElementById('recipeNotes').value = '';
+            document.getElementById('recipeTitle').focus();
+          } else if (templateType === 'chore') {
+            document.getElementById('choreTitle').value = '';
+            document.getElementById('choreItems').value = '';
+            document.getElementById('choreNotes').value = '';
+            document.getElementById('choreTitle').focus();
+          }
         } else {
           statusEl.textContent = data.error || 'Something went wrong.';
           statusEl.className = 'error';
@@ -110,6 +235,7 @@
       }
     });
 
+    showTemplateFields();
     loadPrinters();
   </script>
 </body>

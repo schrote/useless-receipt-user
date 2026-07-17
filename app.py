@@ -120,42 +120,115 @@ def get_printer_names():
     return sorted(p[2] for p in printers)
 
 
-def print_task(printer_name, title, notes, priority, due_date):
-    """Send a nicely formatted task to the given printer."""
+def build_receipt_lines(template_type, data):
+    template_type = (template_type or "task").strip().lower()
+    title = (data.get("title") or "").strip()
+    notes = (data.get("notes") or "").strip()
+    priority = (data.get("priority") or "").strip()
+    due_date = (data.get("due_date") or "").strip()
+
+    if template_type == "grocery":
+        lines = ["GROCERY LIST", "=" * CHARS_PER_LINE]
+        lines.append(title or "Weekly groceries")
+        lines.append("")
+        items = [item.strip() for item in (data.get("items") or "").splitlines() if item.strip()]
+        if not items:
+            items = ["(add items)"]
+        for item in items:
+            lines.append(item)
+        if notes:
+            lines.append("")
+            lines.append("Notes:")
+            lines.extend(notes.splitlines())
+        return lines
+
+    if template_type == "message":
+        lines = ["TELEGRAM", "=" * CHARS_PER_LINE]
+        lines.append(title or "Message")
+        lines.append("")
+        message = (data.get("message") or "").strip() or "No message entered."
+        for paragraph in message.splitlines():
+            if paragraph.strip():
+                lines.append(f"> {paragraph.strip()}")
+        return lines
+
+    if template_type == "recipe":
+        lines = ["RECIPE CARD", "=" * CHARS_PER_LINE]
+        lines.append(title or "Recipe")
+        servings = (data.get("servings") or "").strip()
+        if servings:
+            lines.append(f"Servings: {servings}")
+        lines.append("")
+        ingredients = [item.strip() for item in (data.get("ingredients") or "").splitlines() if item.strip()]
+        lines.append("Ingredients")
+        if ingredients:
+            for item in ingredients:
+                lines.append(item)
+        else:
+            lines.append("Add ingredients")
+        lines.append("")
+        steps = [step.strip() for step in (data.get("steps") or "").splitlines() if step.strip()]
+        lines.append("Steps")
+        if steps:
+            for idx, step in enumerate(steps, start=1):
+                lines.append(step)
+                lines.append(f"{idx}. {step}")
+        else:
+            lines.append("Add steps")
+        if notes:
+            lines.append("")
+            lines.append("Notes:")
+            lines.extend(notes.splitlines())
+        return lines
+
+    if template_type == "chore":
+        lines = ["CHORE LIST", "=" * CHARS_PER_LINE]
+        lines.append(title or "Chores")
+        lines.append("")
+        items = [item.strip() for item in (data.get("items") or "").splitlines() if item.strip()]
+        if not items:
+            items = ["(add chore)"]
+        for item in items:
+            lines.append(f"[ ] {item}")
+        if notes:
+            lines.append("")
+            lines.append("Notes:")
+            lines.extend(notes.splitlines())
+        return lines
+
+    lines = ["TASK", "=" * CHARS_PER_LINE]
+    lines.append(title or "Untitled task")
+    lines.append("")
+    if priority:
+        lines.append(f"Priority: {priority}")
+    if due_date:
+        lines.append(f"Due: {due_date}")
+    if priority or due_date:
+        lines.append("")
+    if notes:
+        lines.append("Notes:")
+        lines.extend(notes.splitlines())
+    return lines
+
+
+def print_task(printer_name, template_type, data):
+    """Send a nicely formatted receipt template to the given printer."""
     from escpos.printer import Win32Raw
 
     p = Win32Raw(printer_name)
-    line = "-" * CHARS_PER_LINE
+    lines = build_receipt_lines(template_type, data)
 
-    # Header
     p.set(align="center", bold=True, width=2, height=2)
-    p.textln("TO DO")
+    p.textln(lines[0])
     p.set(align="center", bold=False, width=1, height=1)
     p.textln(datetime.now().strftime("%a %b %d, %Y  %I:%M %p"))
-    p.textln(line)
+    p.textln("-" * CHARS_PER_LINE)
 
-    # Title
-    p.set(align="left", bold=True, width=1, height=2)
-    p.textln(title)
-    p.set(bold=False, width=1, height=1)
-
-    # Meta info
-    if priority:
-        p.textln(f"Priority: {priority}")
-    if due_date:
-        p.textln(f"Due: {due_date}")
-
-    # Notes
-    if notes:
+    p.set(align="left", bold=False, width=1, height=1)
+    for line in lines[1:]:
         p.textln(line)
-        p.set(align="left", bold=False, width=1, height=1)
-        for paragraph in notes.splitlines():
-            p.textln(paragraph)
 
-    p.textln(line)
-    p.set(align="left", width=2, height=2)
-    p.textln("[ ]  Done")
-
+    p.textln("-" * CHARS_PER_LINE)
     p.text("\n\n")
     p.cut()
     p.close()
@@ -211,15 +284,28 @@ def print_route():
     data = request.get_json(force=True)
 
     printer_name = (data.get("printer") or "").strip()
+    template_type = (data.get("template_type") or "task").strip().lower()
     title = (data.get("title") or "").strip()
-    notes = (data.get("notes") or "").strip()
-    priority = (data.get("priority") or "").strip()
-    due_date = (data.get("due_date") or "").strip()
 
     if not printer_name:
         return jsonify({"error": "No printer selected."}), 400
     if not title:
-        return jsonify({"error": "Task title is required."}), 400
+        return jsonify({"error": "A title is required."}), 400
+
+    if template_type == "grocery":
+        if not (data.get("items") or "").strip():
+            return jsonify({"error": "At least one grocery item is required."}), 400
+    elif template_type == "message":
+        if not (data.get("message") or "").strip():
+            return jsonify({"error": "A message is required."}), 400
+    elif template_type == "recipe":
+        if not (data.get("ingredients") or "").strip():
+            return jsonify({"error": "Ingredients are required."}), 400
+        if not (data.get("steps") or "").strip():
+            return jsonify({"error": "Recipe steps are required."}), 400
+    elif template_type == "chore":
+        if not (data.get("items") or "").strip():
+            return jsonify({"error": "At least one chore is required."}), 400
 
     user = find_user_by_name(session["username"])
     used = get_usage_count(user["name"])
@@ -229,7 +315,7 @@ def print_route():
         }), 429
 
     try:
-        print_task(printer_name, title, notes, priority, due_date)
+        print_task(printer_name, template_type, data)
     except Exception as e:
         return jsonify({"error": f"Printing failed: {e}"}), 500
 
