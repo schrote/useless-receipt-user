@@ -127,6 +127,7 @@ def build_receipt_lines(template_type, data, sender_name=None):
     priority = (data.get("priority") or "").strip()
     due_date = (data.get("due_date") or "").strip()
     sender_name = (sender_name or "").strip()
+    print("sender_name:", repr(sender_name))
 
     if template_type == "grocery":
         lines = ["GROCERY LIST", "=" * CHARS_PER_LINE]
@@ -286,6 +287,7 @@ def print_route():
     printer_name = (data.get("printer") or "").strip()
     template_type = (data.get("template_type") or "task").strip().lower()
     title = (data.get("title") or "").strip()
+    sender_name = (data.get("sender_name") or "").strip()
 
     if not printer_name:
         return jsonify({"error": "No printer selected."}), 400
@@ -296,8 +298,14 @@ def print_route():
         if not (data.get("items") or "").strip():
             return jsonify({"error": "At least one grocery item is required."}), 400
     elif template_type == "message":
-        if not (data.get("message") or "").strip():
+        message = (data.get("message") or "").strip()
+        if not message:
             return jsonify({"error": "A message is required."}), 400
+        if len(message) > 800:
+            return jsonify({"error": "Message must be 800 characters or fewer."}), 400
+        lines = [line for line in message.splitlines() if line.strip()]
+        if len(lines) > 40:
+            return jsonify({"error": "Message must be 40 lines or fewer."}), 400
     elif template_type == "recipe":
         if not (data.get("ingredients") or "").strip():
             return jsonify({"error": "Ingredients are required."}), 400
@@ -314,8 +322,10 @@ def print_route():
             "error": f"Daily print limit reached ({user['daily_limit']}/day). Try again tomorrow."
         }), 429
 
+    resolved_sender_name = sender_name or user["name"]
+
     try:
-        print_task(printer_name, template_type, data, sender_name=user["name"])
+        print_task(printer_name, template_type, data, sender_name=resolved_sender_name)
     except Exception as e:
         return jsonify({"error": f"Printing failed: {e}"}), 500
 

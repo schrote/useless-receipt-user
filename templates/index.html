@@ -17,10 +17,13 @@
     <select id="templateType">
       <option value="task">Task</option>
       <option value="grocery">Grocery List</option>
-      <option value="message">Telegram-style Message</option>
+      <option value="message" selected>Telegram</option>
       <option value="recipe">Recipe Card</option>
       <option value="chore">Chore List</option>
     </select>
+
+    <label for="senderName">From</label>
+    <input id="senderName" type="text" placeholder="Your name" value="" />
 
     <div id="taskFields" class="template-panel">
       <label for="taskTitle">Task</label>
@@ -58,11 +61,9 @@
     </div>
 
     <div id="messageFields" class="template-panel" hidden>
-      <label for="messageTitle">From</label>
-      <input id="messageTitle" type="text" value="{{ username }}" readonly />
-
       <label for="messageBody">Message</label>
       <textarea id="messageBody" rows="5" placeholder="Meet me at the station at 7..."></textarea>
+      <p class="hint">Max 800 characters and 40 lines.</p>
     </div>
 
     <div id="recipeFields" class="template-panel" hidden>
@@ -152,12 +153,39 @@
       showTemplateFields();
     });
 
+    function validateMessageInput() {
+      if (templateSelect.value !== 'message') {
+        return true;
+      }
+
+      const message = document.getElementById('messageBody').value.trim();
+      const nonEmptyLines = message.split(/\r?\n/).filter(line => line.trim().length > 0);
+
+      if (message.length > 800) {
+        statusEl.textContent = 'Message must be 800 characters or fewer.';
+        statusEl.className = 'error';
+        return false;
+      }
+
+      if (nonEmptyLines.length > 40) {
+        statusEl.textContent = 'Message must be 40 lines or fewer.';
+        statusEl.className = 'error';
+        return false;
+      }
+
+      return true;
+    }
+
     document.getElementById('printBtn').addEventListener('click', async () => {
       const templateType = templateSelect.value;
+      if (templateType === 'message' && !validateMessageInput()) {
+        return;
+      }
       const payload = {
         printer: printerSelect.value,
         template_type: templateType,
         title: '',
+        sender_name: document.getElementById('senderName').value.trim(),
       };
 
       if (templateType === 'task') {
@@ -170,7 +198,6 @@
         payload.items = document.getElementById('groceryItems').value;
         payload.notes = document.getElementById('groceryNotes').value;
       } else if (templateType === 'message') {
-        payload.title = document.getElementById('messageTitle').value;
         payload.message = document.getElementById('messageBody').value;
       } else if (templateType === 'recipe') {
         payload.title = document.getElementById('recipeTitle').value;
@@ -209,9 +236,8 @@
             document.getElementById('groceryNotes').value = '';
             document.getElementById('groceryTitle').focus();
           } else if (templateType === 'message') {
-            document.getElementById('messageTitle').value = '';
             document.getElementById('messageBody').value = '';
-            document.getElementById('messageTitle').focus();
+            document.getElementById('senderName').focus();
           } else if (templateType === 'recipe') {
             document.getElementById('recipeTitle').value = '';
             document.getElementById('servings').value = '';
@@ -235,6 +261,7 @@
       }
     });
 
+    templateSelect.value = 'message';
     showTemplateFields();
     loadPrinters();
   </script>

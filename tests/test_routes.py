@@ -107,6 +107,34 @@ def test_print_message_does_not_require_a_title(client, monkeypatch):
     assert len(calls) == 1
 
 
+def test_print_message_rejects_messages_over_800_characters(client, monkeypatch):
+    calls = stub_print_task(monkeypatch)
+    login(client)
+
+    resp = client.post(
+        "/print",
+        json={"printer": "Fake", "template_type": "message", "message": "a" * 801},
+    )
+
+    assert resp.status_code == 400
+    assert "800" in resp.get_json()["error"]
+    assert len(calls) == 0
+
+
+def test_print_message_rejects_messages_over_40_lines(client, monkeypatch):
+    calls = stub_print_task(monkeypatch)
+    login(client)
+
+    resp = client.post(
+        "/print",
+        json={"printer": "Fake", "template_type": "message", "message": "\n".join(["line"] * 41)},
+    )
+
+    assert resp.status_code == 400
+    assert "40" in resp.get_json()["error"]
+    assert len(calls) == 0
+
+
 def test_print_grocery_requires_items(client):
     login(client)
     resp = client.post(
@@ -153,6 +181,20 @@ def test_successful_print_calls_print_task_and_decrements_remaining(client, monk
     assert calls[0]["printer_name"] == "Fake"
     assert calls[0]["sender_name"] == "alice"
     assert calls[0]["template_type"] == "task"
+
+
+def test_print_uses_custom_sender_name_when_provided(client, monkeypatch):
+    calls = stub_print_task(monkeypatch)
+    login(client)
+
+    resp = client.post(
+        "/print",
+        json={"printer": "Fake", "title": "Buy milk", "sender_name": "Bob"},
+    )
+
+    assert resp.status_code == 200
+    assert len(calls) == 1
+    assert calls[0]["sender_name"] == "Bob"
 
 
 def test_print_blocked_once_daily_limit_reached(client, monkeypatch):
