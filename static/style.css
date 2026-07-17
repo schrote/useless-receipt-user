@@ -37,6 +37,11 @@ h1 {
   font-size: 1.4rem;
 }
 
+.card > p {
+  margin: -8px 0 14px;
+  color: var(--muted);
+}
+
 label {
   display: block;
   font-size: 0.8rem;

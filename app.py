@@ -120,12 +120,13 @@ def get_printer_names():
     return sorted(p[2] for p in printers)
 
 
-def build_receipt_lines(template_type, data):
+def build_receipt_lines(template_type, data, sender_name=None):
     template_type = (template_type or "task").strip().lower()
     title = (data.get("title") or "").strip()
     notes = (data.get("notes") or "").strip()
     priority = (data.get("priority") or "").strip()
     due_date = (data.get("due_date") or "").strip()
+    sender_name = (sender_name or "").strip()
 
     if template_type == "grocery":
         lines = ["GROCERY LIST", "=" * CHARS_PER_LINE]
@@ -143,13 +144,13 @@ def build_receipt_lines(template_type, data):
         return lines
 
     if template_type == "message":
-        lines = ["TELEGRAM", "=" * CHARS_PER_LINE]
-        lines.append(title or "Message")
+        lines = ["MESSAGE", "=" * CHARS_PER_LINE]
+        lines.append(f"From: {sender_name or 'Unknown sender'}")
         lines.append("")
         message = (data.get("message") or "").strip() or "No message entered."
         for paragraph in message.splitlines():
             if paragraph.strip():
-                lines.append(f"> {paragraph.strip()}")
+                lines.append(paragraph.strip())
         return lines
 
     if template_type == "recipe":
@@ -211,12 +212,12 @@ def build_receipt_lines(template_type, data):
     return lines
 
 
-def print_task(printer_name, template_type, data):
+def print_task(printer_name, template_type, data, sender_name=None):
     """Send a nicely formatted receipt template to the given printer."""
     from escpos.printer import Win32Raw
 
     p = Win32Raw(printer_name)
-    lines = build_receipt_lines(template_type, data)
+    lines = build_receipt_lines(template_type, data, sender_name=sender_name)
 
     p.set(align="center", bold=True, width=2, height=2)
     p.textln(lines[0])
@@ -289,7 +290,7 @@ def print_route():
 
     if not printer_name:
         return jsonify({"error": "No printer selected."}), 400
-    if not title:
+    if template_type != "message" and not title:
         return jsonify({"error": "A title is required."}), 400
 
     if template_type == "grocery":
@@ -315,7 +316,7 @@ def print_route():
         }), 429
 
     try:
-        print_task(printer_name, template_type, data)
+        print_task(printer_name, template_type, data, sender_name=user["name"])
     except Exception as e:
         return jsonify({"error": f"Printing failed: {e}"}), 500
 

@@ -9,6 +9,7 @@
 <body>
   <div class="card">
     <h1>🧾 Task Printer</h1>
+    <p>Logged in as <strong>{{ username }}</strong></p>
 
     <label for="printer">Printer</label>
     <select id="printer"></select>
@@ -58,8 +59,8 @@
     </div>
 
     <div id="messageFields" class="template-panel" hidden>
-      <label for="messageTitle">Title</label>
-      <input id="messageTitle" type="text" placeholder="Telegram to the kitchen" />
+      <label for="messageTitle">From</label>
+      <input id="messageTitle" type="text" value="{{ username }}" readonly />
 
       <label for="messageBody">Message</label>
       <textarea id="messageBody" rows="5" placeholder="Meet me at the station at 7..."></textarea>

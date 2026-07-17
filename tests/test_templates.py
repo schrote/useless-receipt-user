@@ -35,3 +35,17 @@ class ReceiptTemplateTests(unittest.TestCase):
         self.assertIn("pasta", lines)
         self.assertIn("Steps", lines)
         self.assertIn("Boil pasta", lines)
+
+    def test_message_template_uses_sender_and_plain_lines(self):
+        lines = app.build_receipt_lines(
+            "message",
+            {"message": "Hello there\nHow are you?"},
+            sender_name="alice",
+        )
+
+        self.assertIn("MESSAGE", lines)
+        self.assertIn("From: alice", lines)
+        self.assertIn("Hello there", lines)
+        self.assertIn("How are you?", lines)
+        self.assertNotIn("> Hello there", lines)
+        self.assertNotIn("> How are you?", lines)
